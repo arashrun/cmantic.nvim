@@ -118,7 +118,8 @@ function M.add_definition()
     end
     vim.api.nvim_buf_set_lines(target_buf, insert_row, insert_row, false, lines)
 
-    utils.info("Definition added to " .. vim.api.nvim_buf_get_name(target_buf))
+    utils.info("Definition added to " .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(target_buf), ":t"))
+    vim.cmd("redraw")
 end
 
 return M
