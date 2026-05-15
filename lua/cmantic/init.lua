@@ -31,50 +31,52 @@ function M.setup(opts)
     end
 
     -- Use LspAttach to hijack client.request
+    local function hijack_client(client)
+        if not client or client.name ~= "clangd" or client._cmantic_hijacked then return end
+        client._cmantic_hijacked = true
+
+        local origin_request = client.request
+        client.request = function(method, params, handler, bnr)
+            if method == "textDocument/codeAction" then
+                local origin_handler = handler or client.handlers[method] or vim.lsp.handlers[method]
+                local wrapped_handler = function(err, result, ctx, config)
+                    if not err then
+                        local bufnr = ctx.bufnr or vim.api.nvim_get_current_buf()
+                        local ft = vim.bo[bufnr].filetype
+                        if ft == "c" or ft == "cpp" then
+                            result = result or {}
+                            -- Greedily add for testing visibility
+                            table.insert(result, 1, {
+                                title = "Add Definition (cmantic)",
+                                kind = "quickfix",
+                                command = {
+                                    title = "Add Definition",
+                                    command = "CmanticAddDefinitionInternal",
+                                }
+                            })
+                        end
+                    end
+                    if origin_handler then
+                        return origin_handler(err, result, ctx, config)
+                    end
+                end
+                return origin_request(method, params, wrapped_handler, bnr)
+            end
+            return origin_request(method, params, handler, bnr)
+        end
+    end
+
+    -- Hijack existing clients
+    for _, client in ipairs(vim.lsp.get_clients()) do
+        hijack_client(client)
+    end
+
+    -- Setup LspAttach for future clients
     vim.api.nvim_create_autocmd("LspAttach", {
         group = vim.api.nvim_create_augroup("CmanticLsp", { clear = true }),
         callback = function(args)
-            local bufnr = args.buf
-            local ft = vim.bo[bufnr].filetype
-            if ft ~= "c" and ft ~= "cpp" then return end
-
             local client = vim.lsp.get_client_by_id(args.data.client_id)
-            if not client or client.name ~= "clangd" then return end
-
-            -- Avoid double hijacking
-            if client._cmantic_hijacked then return end
-            client._cmantic_hijacked = true
-
-            local origin_request = client.request
-            client.request = function(method, params, handler, bnr)
-                if method == "textDocument/codeAction" then
-                    local origin_handler = handler or client.handlers[method] or vim.lsp.handlers[method]
-                    local wrapped_handler = function(err, result, ctx, config)
-                        if not err then
-                            local ts = require("cmantic.ts")
-                            local cursor = vim.api.nvim_win_get_cursor(0)
-                            local row = cursor[1] - 1
-                            local info = ts.get_function_info(bufnr, row)
-                            if info and info.name ~= "" then
-                                result = result or {}
-                                table.insert(result, 1, {
-                                    title = "Add Definition (cmantic)",
-                                    kind = "quickfix",
-                                    command = {
-                                        title = "Add Definition",
-                                        command = "CmanticAddDefinitionInternal",
-                                    }
-                                })
-                            end
-                        end
-                        if origin_handler then
-                            return origin_handler(err, result, ctx, config)
-                        end
-                    end
-                    return origin_request(method, params, wrapped_handler, bnr)
-                end
-                return origin_request(method, params, handler, bnr)
-            end
+            hijack_client(client)
         end
     })
 end
