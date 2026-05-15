@@ -48,6 +48,26 @@ function M.setup(opts)
     end, { desc = "Internal use only" })
 end
 
+---Show code actions in a UI menu
+function M.show_code_actions()
+    local items = M.get_code_actions()
+    if #items == 0 then
+        vim.notify("[cmantic] No actions available", vim.log.levels.INFO)
+        return
+    end
+
+    vim.ui.select(items, {
+        prompt = "Cmantic Actions:",
+        format_item = function(item)
+            return item.title
+        end,
+    }, function(choice)
+        if choice then
+            choice.action()
+        end
+    end)
+end
+
 ---Get code actions for the current cursor position
 ---@return table
 function M.get_code_actions()
