@@ -20,24 +20,26 @@ function M.setup(opts)
         local ft = vim.bo[bufnr].filetype
         
         if not err and (ft == "c" or ft == "cpp") then
-            result = result or {}
-            -- Only add if it doesn't exist and our condition is met
-            -- We do a quick check to see if we should offer the action
-            local lsp = require("cmantic.lsp")
-            local has_def, _ = lsp.check_definition()
+            -- Use a pcall to prevent freezing if check_definition fails
+            local ok, has_def = pcall(function()
+                return require("cmantic.lsp").check_definition()
+            end)
             
-            if not has_def then
+            if ok and not has_def then
+                result = result or {}
                 table.insert(result, {
                     title = "Add Definition (cmantic)",
                     kind = "quickfix",
+                    -- Using an anonymous function as the action if the handler supports it, 
+                    -- but command is more standard for LSP.
                     command = {
                         title = "Add Definition",
-                        command = "CmanticAddDefinitionInternal", -- We'll register this
+                        command = "CmanticAddDefinitionInternal",
                     }
                 })
             end
         end
-        origin_handler(err, result, ctx, config)
+        return origin_handler(err, result, ctx, config)
     end
 
     -- Internal command for the code action callback
