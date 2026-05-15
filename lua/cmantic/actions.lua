@@ -52,6 +52,42 @@ local function is_missing_definition(bufnr, row)
     return true
 end
 
+---Find the insertion point in the target buffer
+---@param target_buf number
+---@param header_buf number
+---@param header_row number
+---@return number line_idx
+local function find_insertion_point(target_buf, header_buf, header_row)
+    local prev_decl = ts.find_previous_declaration(header_buf, header_row)
+    if not prev_decl then
+        return vim.api.nvim_buf_line_count(target_buf)
+    end
+
+    local start_row, _, _, _ = prev_decl:range()
+    
+    -- Request definition of the previous function
+    local client = vim.lsp.get_clients({ bufnr = header_buf })[1]
+    local offset_encoding = client and client.offset_encoding or "utf-16"
+    local params = vim.lsp.util.make_position_params(0, offset_encoding)
+    params.position.line = start_row
+    
+    local results, err = vim.lsp.buf_request_sync(header_buf, "textDocument/definition", params, 1000)
+    if not err and results then
+        for _, result in pairs(results) do
+            if result.result and not vim.tbl_isempty(result.result) then
+                local location = result.result[1] or result.result
+                if location.uri == vim.uri_from_bufnr(target_buf) then
+                    -- Found the implementation in the target file!
+                    local impl_row = location.range["end"].line
+                    return impl_row + 1
+                end
+            end
+        end
+    end
+
+    return vim.api.nvim_buf_line_count(target_buf)
+end
+
 ---Batch add missing definitions
 ---@param start_line number
 ---@param end_line number
