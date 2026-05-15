@@ -6,6 +6,9 @@ M.config = {
 }
 
 function M.setup(opts)
+    -- VITAL: Check if this message appears on startup!
+    -- vim.notify("[cmantic] Setup called!", vim.log.levels.INFO)
+    
     M.config = vim.tbl_deep_extend("force", M.config, opts or {})
 
     -- Register commands
@@ -13,26 +16,13 @@ function M.setup(opts)
         actions.add_definition()
     end, { desc = "Add missing definition for C/C++ function/method" })
 
-    -- Internal command for the code action callback
     vim.api.nvim_create_user_command("CmanticAddDefinitionInternal", function()
         actions.add_definition()
     end, { desc = "Internal use only" })
 
-    -- Hijack executeCommand to handle our internal command locally
-    local origin_execute = vim.lsp.handlers["workspace/executeCommand"]
-    vim.lsp.handlers["workspace/executeCommand"] = function(err, result, ctx, config)
-        if ctx.params and ctx.params.command == "CmanticAddDefinitionInternal" then
-            actions.add_definition()
-            return
-        end
-        if origin_execute then
-            return origin_execute(err, result, ctx, config)
-        end
-    end
-
-    -- Use LspAttach to hijack client.request
+    -- Brute force hijack all client requests
     local function hijack_client(client)
-        if not client or client.name ~= "clangd" or client._cmantic_hijacked then return end
+        if not client or client._cmantic_hijacked then return end
         client._cmantic_hijacked = true
 
         local origin_request = client.request
@@ -41,26 +31,15 @@ function M.setup(opts)
                 local origin_handler = handler or client.handlers[method] or vim.lsp.handlers[method]
                 local wrapped_handler = function(err, result, ctx, config)
                     if not err then
-                        local bufnr = ctx.bufnr or vim.api.nvim_get_current_buf()
-                        local ft = vim.bo[bufnr].filetype
-                        local fname = vim.api.nvim_buf_get_name(bufnr)
-                        local ext = vim.fn.fnamemodify(fname, ":e"):lower()
-                        
-                        -- Broaden the check for C/C++ and headers
-                        local is_cpp = vim.tbl_contains({ "c", "cpp", "objc", "objcpp", "cuda" }, ft)
-                            or vim.tbl_contains({ "h", "hpp", "hxx", "hh", "cxx", "cc" }, ext)
-
-                        if is_cpp then
-                            result = result or {}
-                            table.insert(result, 1, {
-                                title = "Add Definition (cmantic)",
-                                kind = "quickfix",
-                                command = {
-                                    title = "Add Definition",
-                                    command = "CmanticAddDefinitionInternal",
-                                }
-                            })
-                        end
+                        result = result or {}
+                        table.insert(result, 1, {
+                            title = "Add Definition (cmantic)",
+                            kind = "quickfix",
+                            command = {
+                                title = "Add Definition",
+                                command = "CmanticAddDefinitionInternal",
+                            }
+                        })
                     end
                     if origin_handler then
                         return origin_handler(err, result, ctx, config)
@@ -72,12 +51,12 @@ function M.setup(opts)
         end
     end
 
-    -- Hijack existing clients
+    -- Immediately hijack everything
     for _, client in ipairs(vim.lsp.get_clients()) do
         hijack_client(client)
     end
 
-    -- Setup LspAttach for future clients
+    -- And watch for future ones
     vim.api.nvim_create_autocmd("LspAttach", {
         group = vim.api.nvim_create_augroup("CmanticLsp", { clear = true }),
         callback = function(args)
@@ -85,6 +64,18 @@ function M.setup(opts)
             hijack_client(client)
         end
     })
+    
+    -- Local command interceptor
+    local origin_execute = vim.lsp.handlers["workspace/executeCommand"]
+    vim.lsp.handlers["workspace/executeCommand"] = function(err, result, ctx, config)
+        if ctx.params and ctx.params.command == "CmanticAddDefinitionInternal" then
+            actions.add_definition()
+            return
+        end
+        if origin_execute then
+            return origin_execute(err, result, ctx, config)
+        end
+    end
 end
 
 ---Show code actions in a UI menu
