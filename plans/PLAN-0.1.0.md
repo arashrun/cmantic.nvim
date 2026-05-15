@@ -15,33 +15,33 @@ Implement a Neovim plugin that provides a Code Action to generate missing functi
 ### Phase 1: Scaffolding & Setup
 - [x] Create basic directory structure: `lua/cmantic/`.
 - [x] Implement `setup` function in `init.lua`.
-- [ ] Add basic logging/notification utility.
+- [x] Add basic logging/notification utility.
 
 ### Phase 2: LSP & Context Detection
-- [ ] Implement `lsp.check_definition()`: Detect if the symbol under cursor is a declaration and lacks a definition.
-- [ ] Implement `lsp.get_source_file()`: Use `textDocument/switchSourceHeader` to find the corresponding `.c`/`.cpp` file.
-- [ ] Handle fallback: If no source file is found, target the current file.
+- [x] Implement `lsp.check_definition()`: Detect if the symbol under cursor is a declaration and lacks a definition.
+- [x] Implement `lsp.get_source_file()`: Use `textDocument/switchSourceHeader` to find the corresponding `.c`/`.cpp` file.
+- [x] Handle fallback: If no source file is found, target the current file.
 
 ### Phase 3: Tree-sitter Analysis
-- [ ] Implement `ts.get_function_info()`:
+- [x] Implement `ts.get_function_info()`:
     - Extract return type, function name, and parameters.
     - Identify parent context (class name, namespace) for C++.
     - Strip qualifiers like `virtual`, `static`, `explicit` which don't belong in the definition.
-- [ ] Implement `ts.find_previous_impl_anchor()`:
+- [x] Implement `ts.find_previous_impl_anchor()`:
     - Look for the function declared immediately before the current one in the header.
     - Use LSP to find where *that* function is implemented in the source file to determine insertion point.
 
 ### Phase 4: Code Generation & Insertion
-- [ ] Implement `actions.generate_definition()`:
+- [x] Implement `actions.generate_definition()`:
     - Construct the implementation string: `ReturnType [ClassName::]FunctionName(Args) { return {}; }`.
-- [ ] Implement `actions.insert_definition()`:
+- [x] Implement `actions.insert_definition()`:
     - Open the target file (if not current).
     - Insert the generated string at the calculated anchor or end of file.
     - Format the inserted code (using LSP formatting if available).
 
 ### Phase 5: Code Action Integration
-- [ ] Register the logic as a custom Code Action that only appears for C/C++ declarations without definitions.
-- [ ] Add user command as an alternative entry point.
+- [x] Register the logic as a custom Code Action that only appears for C/C++ declarations without definitions.
+- [x] Add user command as an alternative entry point.
 
 ## Verification & Testing
 - [ ] **Test Case 1 (C)**: Add definition for a global function in a `.h` file to a `.c` file.
