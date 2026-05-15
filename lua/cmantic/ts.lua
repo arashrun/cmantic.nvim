@@ -8,7 +8,12 @@ function M.get_function_info(bufnr, row)
     local ft = vim.bo[bufnr].filetype
     if ft ~= "c" and ft ~= "cpp" then return nil end
 
-    local parser = vim.treesitter.get_parser(bufnr, ft)
+    local ok, parser = pcall(vim.treesitter.get_parser, bufnr, ft)
+    if not ok then
+        local utils = require("cmantic.utils")
+        utils.error(string.format("Treesitter parser for %s not found. Please install it (e.g. :TSInstall %s)", ft, ft))
+        return nil
+    end
     local tree = parser:parse()[1]
     local root = tree:root()
 
