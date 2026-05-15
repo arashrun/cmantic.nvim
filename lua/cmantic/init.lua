@@ -13,49 +13,15 @@ function M.setup(opts)
         actions.add_definition()
     end, { desc = "Add missing definition for C/C++ function/method" })
 
-    -- Hijack code action handler to inject our custom action
-    local origin_handler = vim.lsp.handlers["textDocument/codeAction"]
-    vim.lsp.handlers["textDocument/codeAction"] = function(err, result, ctx, config)
-        local bufnr = vim.api.nvim_get_current_buf()
-        local ft = vim.bo[bufnr].filetype
+    -- Internal command for the code action callback
+    vim.api.nvim_create_user_command("CmanticAddDefinitionInternal", function()
+        actions.add_definition()
+    end, { desc = "Internal use only" })
 
-        if not err and (ft == "c" or ft == "cpp") then
-            -- Use Tree-sitter only for a quick, non-blocking check
-            local ts = require("cmantic.ts")
-            local cursor = vim.api.nvim_win_get_cursor(0)
-            local row = cursor[1] - 1
-
-            -- We just check if it LOOKS like a function declaration
-            -- This is fast and won't block the LSP handler
-            local info = ts.get_function_info(bufnr, row)
-
-            if info and info.name ~= "" then
-                result = result or {}
-                table.insert(result, {
-                    title = "Add Definition (cmantic)",
-                    kind = "quickfix",
-                    command = {
-                        title = "Add Definition",
-                        command = "CmanticAddDefinitionInternal",
-                        arguments = { bufnr }
-                    }
-                })
-            end
-        end
-
-        if origin_handler then
-            return origin_handler(err, result, ctx, config)
-        else
-            return vim.lsp.with(vim.lsp.handlers.code_action, {})(err, result, ctx, config)
-        end
-    end
-
-
-    -- We also need to hijack executeCommand to handle our internal command locally
+    -- Hijack executeCommand to handle our internal command locally
     local origin_execute = vim.lsp.handlers["workspace/executeCommand"]
     vim.lsp.handlers["workspace/executeCommand"] = function(err, result, ctx, config)
         if ctx.params and ctx.params.command == "CmanticAddDefinitionInternal" then
-			print("[cmantic] Executing local command") -- Debug
             actions.add_definition()
             return
         end
@@ -64,10 +30,55 @@ function M.setup(opts)
         end
     end
 
-    -- Internal command for the code action callback
-    vim.api.nvim_create_user_command("CmanticAddDefinitionInternal", function()
-        actions.add_definition()
-    end, { desc = "Internal use only" })
+    -- Use LspAttach to ensure our handler is applied
+    vim.api.nvim_create_autocmd("LspAttach", {
+        group = vim.api.nvim_create_augroup("CmanticLsp", { clear = true }),
+        callback = function(args)
+            local bufnr = args.buf
+            local ft = vim.bo[bufnr].filetype
+            if ft ~= "c" and ft ~= "cpp" then return end
+
+            -- Hijack the handler for this buffer specifically if possible, 
+            -- or just ensure global is set.
+            local client = vim.lsp.get_client_by_id(args.data.client_id)
+            if client and client.name == "clangd" then
+                -- utils.info("Cmantic attached to clangd on buffer " .. bufnr)
+            end
+        end
+    })
+
+    -- Universal Hijack
+    local origin_handler = vim.lsp.handlers["textDocument/codeAction"]
+    vim.lsp.handlers["textDocument/codeAction"] = function(err, result, ctx, config)
+        local bufnr = ctx.bufnr or vim.api.nvim_get_current_buf()
+        local ft = vim.bo[bufnr].filetype
+        
+        if not err and (ft == "c" or ft == "cpp") then
+            local ts = require("cmantic.ts")
+            local cursor = vim.api.nvim_win_get_cursor(0)
+            local row = cursor[1] - 1
+            
+            local info = ts.get_function_info(bufnr, row)
+            if info and info.name ~= "" then
+                result = result or {}
+                -- Add our action to the beginning of the list
+                table.insert(result, 1, {
+                    title = "Add Definition (cmantic)",
+                    kind = "quickfix",
+                    command = {
+                        title = "Add Definition",
+                        command = "CmanticAddDefinitionInternal",
+                    }
+                })
+            end
+        end
+        
+        if origin_handler then
+            return origin_handler(err, result, ctx, config)
+        else
+            return vim.lsp.with(vim.lsp.handlers.code_action, {})(err, result, ctx, config)
+        end
+    end
 end
 
 ---Show code actions in a UI menu
