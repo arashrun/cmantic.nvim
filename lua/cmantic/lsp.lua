@@ -45,18 +45,23 @@ end
 ---Get the corresponding source/header file using clangd's extension
 ---@return string|nil uri
 function M.get_source_file()
-    local client = vim.lsp.get_clients({ bufnr = 0 })[1]
-    local offset_encoding = client and client.offset_encoding or "utf-16"
-    local params = vim.lsp.util.make_position_params(0, offset_encoding)
-    local results, err = vim.lsp.buf_request_sync(0, "textDocument/switchSourceHeader", params, 1000)
-
-    if err or not results then
-        return nil
+    local clients = vim.lsp.get_clients({ bufnr = 0, name = "clangd" })
+    if #clients == 0 then
+        clients = vim.lsp.get_clients({ bufnr = 0 })
     end
 
-    for _, result in pairs(results) do
-        if result.result then
-            return result.result
+    local uri = vim.uri_from_bufnr(0)
+    
+    for _, client in ipairs(clients) do
+        -- Clangd's switchSourceHeader extension typically just needs the URI
+        local results, err = vim.lsp.buf_request_sync(0, "textDocument/switchSourceHeader", { uri = uri }, 1000)
+
+        if not err and results then
+            for _, result in pairs(results) do
+                if result.result and result.result ~= "" then
+                    return result.result
+                end
+            end
         end
     end
 
