@@ -20,8 +20,13 @@ function M.get_function_info(bufnr, row)
     -- Find the function declaration node at the current line
     local node = root:named_descendant_for_range(row, 0, row, 1000)
     
+    local utils = require("cmantic.utils")
+    -- utils.debug(string.format("Initial node type: %s", node:type()))
+
     while node do
-        if node:type() == "function_declaration" or node:type() == "declaration" or node:type() == "field_declaration" then
+        local ntype = node:type()
+        -- utils.debug(string.format("Checking node type: %s", ntype))
+        if ntype == "function_declaration" or ntype == "declaration" or ntype == "field_declaration" then
             break
         end
         node = node:parent()
@@ -42,27 +47,36 @@ function M.get_function_info(bufnr, row)
         return vim.treesitter.get_node_text(n, bufnr)
     end
 
-    -- Extract info based on node structure
-    -- This is a simplified version, needs to handle complex signatures
-    local declarator = node:field("declarator")[1]
-    if not declarator then return nil end
-
-    -- Handle C++ member functions and complex declarators
-    local current = declarator
-    while current do
-        if current:type() == "function_declarator" then
-            local id = current:field("declarator")[1]
-            if id then
-                info.name = get_text(id)
-            end
-            local params = current:field("parameters")[1]
-            if params then
-                info.params = get_text(params)
-            end
-        elseif current:type() == "field_identifier" then
-            info.name = get_text(current)
+    -- Find the declarator (the part that has the name and params)
+    local function find_func_declarator(n)
+        if n:type() == "function_declarator" then
+            return n
         end
-        current = current:child(0) -- Oversimplified descent
+        for child in n:iter_children() do
+            local found = find_func_declarator(child)
+            if found then return found end
+        end
+        return nil
+    end
+
+    local func_decl = find_func_declarator(node)
+    if not func_decl then return nil end
+
+    -- Extract name and params from function_declarator
+    local id_node = func_decl:field("declarator")[1]
+    if id_node then
+        -- Handle nested declarators like *func() or Class::func()
+        while id_node:child_count() > 0 and id_node:type() ~= "field_identifier" and id_node:type() ~= "identifier" do
+            local next_id = id_node:field("declarator")[1] or id_node:child(0)
+            if not next_id then break end
+            id_node = next_id
+        end
+        info.name = get_text(id_node)
+    end
+
+    local params_node = func_decl:field("parameters")[1]
+    if params_node then
+        info.params = get_text(params_node)
     end
 
     -- Extract return type (usually the first child of the declaration node that isn't a declarator)
