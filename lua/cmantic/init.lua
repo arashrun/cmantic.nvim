@@ -43,8 +43,14 @@ function M.setup(opts)
                     if not err then
                         local bufnr = ctx.bufnr or vim.api.nvim_get_current_buf()
                         local ft = vim.bo[bufnr].filetype
+                        local fname = vim.api.nvim_buf_get_name(bufnr)
+                        local ext = vim.fn.fnamemodify(fname, ":e"):lower()
+                        
                         -- Broaden the check for C/C++ and headers
-                        if ft == "c" or ft == "cpp" or ft == "objc" or ft == "objcpp" or ft == "cuda" then
+                        local is_cpp = vim.tbl_contains({ "c", "cpp", "objc", "objcpp", "cuda" }, ft)
+                            or vim.tbl_contains({ "h", "hpp", "hxx", "hh", "cxx", "cc" }, ext)
+
+                        if is_cpp then
                             result = result or {}
                             table.insert(result, 1, {
                                 title = "Add Definition (cmantic)",
