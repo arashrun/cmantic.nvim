@@ -13,9 +13,29 @@ function M.check_definition()
         return false, nil
     end
 
+    local current_uri = vim.uri_from_bufnr(0)
+    local current_row = params.position.line
+    local current_col = params.position.character
+
     for _, result in pairs(results) do
-        if result.result and not vim.tbl_isempty(result.result) then
-            return true, result.result
+        local res = result.result
+        if res and not vim.tbl_isempty(res) then
+            -- LSP can return a single Location or a list of Locations
+            local locations = vim.islist(res) and res or { res }
+            
+            for _, loc in ipairs(locations) do
+                -- If the definition found is NOT the current declaration
+                local is_same_file = loc.uri == current_uri
+                local start = loc.range.start
+                local is_same_pos = start.line == current_row -- simplified column check
+                
+                -- In C++, if clangd returns a location in a different file, 
+                -- or significantly different position in same file, it's likely the definition.
+                -- Note: This might need refinement for definitions in the same header file.
+                if not (is_same_file and is_same_pos) then
+                    return true, loc
+                end
+            end
         end
     end
 
