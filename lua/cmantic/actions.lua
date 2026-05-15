@@ -12,7 +12,12 @@ local function generate_impl(info)
         full_name = info.class_name .. "::" .. full_name
     end
 
-    local impl = string.format("%s %s%s {\n\treturn {};\n}", info.return_type, full_name, info.params)
+    local body = "return {};"
+    if info.return_type == "void" then
+        body = ""
+    end
+
+    local impl = string.format("%s %s%s {\n\t%s\n}", info.return_type, full_name, info.params, body)
     
     -- Wrap in namespaces if needed
     if #info.namespaces > 0 then
