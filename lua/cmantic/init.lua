@@ -30,7 +30,7 @@ function M.setup(opts)
         end
     end
 
-    -- Use LspAttach to ensure our handler is applied
+    -- Use LspAttach to hijack client.request
     vim.api.nvim_create_autocmd("LspAttach", {
         group = vim.api.nvim_create_augroup("CmanticLsp", { clear = true }),
         callback = function(args)
@@ -38,47 +38,45 @@ function M.setup(opts)
             local ft = vim.bo[bufnr].filetype
             if ft ~= "c" and ft ~= "cpp" then return end
 
-            -- Hijack the handler for this buffer specifically if possible, 
-            -- or just ensure global is set.
             local client = vim.lsp.get_client_by_id(args.data.client_id)
-            if client and client.name == "clangd" then
-                -- utils.info("Cmantic attached to clangd on buffer " .. bufnr)
+            if not client or client.name ~= "clangd" then return end
+
+            -- Avoid double hijacking
+            if client._cmantic_hijacked then return end
+            client._cmantic_hijacked = true
+
+            local origin_request = client.request
+            client.request = function(method, params, handler, bnr)
+                if method == "textDocument/codeAction" then
+                    local origin_handler = handler or client.handlers[method] or vim.lsp.handlers[method]
+                    local wrapped_handler = function(err, result, ctx, config)
+                        if not err then
+                            local ts = require("cmantic.ts")
+                            local cursor = vim.api.nvim_win_get_cursor(0)
+                            local row = cursor[1] - 1
+                            local info = ts.get_function_info(bufnr, row)
+                            if info and info.name ~= "" then
+                                result = result or {}
+                                table.insert(result, 1, {
+                                    title = "Add Definition (cmantic)",
+                                    kind = "quickfix",
+                                    command = {
+                                        title = "Add Definition",
+                                        command = "CmanticAddDefinitionInternal",
+                                    }
+                                })
+                            end
+                        end
+                        if origin_handler then
+                            return origin_handler(err, result, ctx, config)
+                        end
+                    end
+                    return origin_request(method, params, wrapped_handler, bnr)
+                end
+                return origin_request(method, params, handler, bnr)
             end
         end
     })
-
-    -- Universal Hijack
-    local origin_handler = vim.lsp.handlers["textDocument/codeAction"]
-    vim.lsp.handlers["textDocument/codeAction"] = function(err, result, ctx, config)
-        local bufnr = ctx.bufnr or vim.api.nvim_get_current_buf()
-        local ft = vim.bo[bufnr].filetype
-        
-        if not err and (ft == "c" or ft == "cpp") then
-            local ts = require("cmantic.ts")
-            local cursor = vim.api.nvim_win_get_cursor(0)
-            local row = cursor[1] - 1
-            
-            local info = ts.get_function_info(bufnr, row)
-            if info and info.name ~= "" then
-                result = result or {}
-                -- Add our action to the beginning of the list
-                table.insert(result, 1, {
-                    title = "Add Definition (cmantic)",
-                    kind = "quickfix",
-                    command = {
-                        title = "Add Definition",
-                        command = "CmanticAddDefinitionInternal",
-                    }
-                })
-            end
-        end
-        
-        if origin_handler then
-            return origin_handler(err, result, ctx, config)
-        else
-            return vim.lsp.with(vim.lsp.handlers.code_action, {})(err, result, ctx, config)
-        end
-    end
 end
 
 ---Show code actions in a UI menu
