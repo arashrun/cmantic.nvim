@@ -27,9 +27,10 @@ function M.setup(opts)
     end, { desc = "Show cmantic code actions menu", range = true })
 end
 
----Get list of available code actions for current position
+---Get list of available code actions for current position/range
+---@param range table|nil {start_line, end_line}
 ---@return table
-function M.get_code_actions()
+function M.get_code_actions(range)
     local bufnr = vim.api.nvim_get_current_buf()
     local ft = vim.bo[bufnr].filetype
     local fname = vim.api.nvim_buf_get_name(bufnr)
@@ -40,26 +41,42 @@ function M.get_code_actions()
 
     if not is_cpp then return {} end
 
-    -- Check if definition is actually missing
-    local lsp = require("cmantic.lsp")
-    local ok, has_def = pcall(lsp.check_definition)
-    
     local items = {}
-    if ok and not has_def then
-        table.insert(items, {
-            title = "Add Definition",
-            action = function()
-                actions.add_definition()
-            end
-        })
+    
+    if range then
+        -- Batch mode
+        local ts = require("cmantic.ts")
+        local funcs = ts.get_functions_in_range(bufnr, range.start_line, range.end_line)
+        if #funcs > 0 then
+            table.insert(items, {
+                title = string.format("Add Definitions for %d functions", #funcs),
+                action = function()
+                    actions.add_definitions_batch(range.start_line, range.end_line)
+                end
+            })
+        end
+    else
+        -- Single mode
+        local lsp = require("cmantic.lsp")
+        local ok, has_def = pcall(lsp.check_definition)
+        
+        if ok and not has_def then
+            table.insert(items, {
+                title = "Add Definition",
+                action = function()
+                    actions.add_definition()
+                end
+            })
+        end
     end
     
     return items
 end
 
 ---Show code actions in a UI menu (vim.ui.select)
-function M.show_code_actions()
-    local items = M.get_code_actions()
+---@param range table|nil {start_line, end_line}
+function M.show_code_actions(range)
+    local items = M.get_code_actions(range)
     
     if #items == 0 then
         vim.notify("[cmantic] No actions available at current position", vim.log.levels.INFO)
