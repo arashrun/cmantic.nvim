@@ -13,17 +13,17 @@ Enable users to select multiple function declarations in Visual Mode and generat
 
 ### Phase 1: Range Support in Commands
 - [x] Update `CmanticAddDefinition` and `CmanticCodeAction` user commands to accept `<range>`.
-- [ ] Implement `utils.get_visual_range()` to correctly identify selected lines.
+- [x] Implement `utils.get_visual_range()` to correctly identify selected lines. (Integrated into command logic)
 
 ### Phase 2: Tree-sitter Batch Scanning
-- [ ] Implement `ts.get_functions_in_range(bufnr, start_line, end_line)`:
+- [x] Implement `ts.get_functions_in_range(bufnr, start_line, end_line)`:
     - Iterate through the given line range.
     - Identify all unique `function_declaration` or `field_declaration` nodes.
     - Filter out duplicates (if a node spans multiple lines).
     - Return a list of function info objects.
 
 ### Phase 3: Bulk Processing Logic
-- [ ] Implement `actions.add_definitions_batch(range_info)`:
+- [x] Implement `actions.add_definitions_batch(range_info)`:
     - For each declaration in the range:
         - Check if definition is missing via LSP.
         - Extract signature via TS.
@@ -33,10 +33,10 @@ Enable users to select multiple function declarations in Visual Mode and generat
     - Perform a single buffer update in the target file.
 
 ### Phase 4: UI/UX & Integration
-- [ ] Update `get_code_actions()` to support ranges.
+- [x] Update `get_code_actions()` to support ranges.
     - If a range is selected, the action title should be "Add Definitions for X functions".
-- [ ] Add summary notification: "Generated 5 definitions in PulseClient.cpp".
-- [ ] Ensure proper handling of mixed state (some functions have definitions, some don't).
+- [x] Add summary notification: "Generated 5 definitions in PulseClient.cpp".
+- [x] Ensure proper handling of mixed state (some functions have definitions, some don't).
 
 ## Verification & Testing
 - [ ] **Test Case 1 (Mixed State)**: Select 5 functions where 2 already have definitions. Only 3 should be generated.
