@@ -138,24 +138,39 @@ function M.get_functions_in_range(bufnr, start_line, end_line)
     local seen_nodes = {}
 
     for row = start_line - 1, end_line - 1 do
+        -- Try multiple columns to hit the declaration (0, 4, 8 are common indentations)
+        -- Or use a more robust way: find the most specific node on this line
         local node = root:named_descendant_for_range(row, 0, row, 1000)
         
-        while node do
-            local ntype = node:type()
-            if ntype == "function_declaration" or ntype == "declaration" or ntype == "field_declaration" then
-                local id = node:id()
-                if not seen_nodes[id] then
-                    seen_nodes[id] = true
-                    
-                    local info = M._extract_info(bufnr, node)
-                    if info and info.name ~= "" then
-                        info.row = row
-                        table.insert(functions, info)
+        if node then
+            -- Penetrate container nodes (like field_declaration_list)
+            if node:type():find("_list$") then
+                for child in node:iter_children() do
+                    local srow, _, erow, _ = child:range()
+                    if row >= srow and row <= erow then
+                        node = child
+                        break
                     end
                 end
-                break
             end
-            node = node:parent()
+
+            while node do
+                local ntype = node:type()
+                if ntype == "function_declaration" or ntype == "declaration" or ntype == "field_declaration" then
+                    local id = node:id()
+                    if not seen_nodes[id] then
+                        seen_nodes[id] = true
+                        
+                        local info = M._extract_info(bufnr, node)
+                        if info and info.name ~= "" then
+                            info.row = row
+                            table.insert(functions, info)
+                        end
+                    end
+                    break
+                end
+                node = node:parent()
+            end
         end
     end
     
