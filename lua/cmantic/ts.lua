@@ -137,22 +137,28 @@ function M.get_functions_in_range(bufnr, start_line, end_line)
     local functions = {}
     local seen_nodes = {}
 
-    for row = start_line - 1, end_line - 1 do
-        -- Try multiple columns to hit the declaration (0, 4, 8 are common indentations)
-        -- Or use a more robust way: find the most specific node on this line
-        local node = root:named_descendant_for_range(row, 0, row, 1000)
+    -- Helper to find the most specific node on a line
+    local function find_best_node(n, target_row)
+        local srow, _, erow, _ = n:range()
+        if target_row < srow or target_row > erow then return nil end
         
-        if node then
-            -- Penetrate container nodes (like field_declaration_list)
-            if node:type():find("_list$") then
-                for child in node:iter_children() do
-                    local srow, _, erow, _ = child:range()
-                    if row >= srow and row <= erow then
-                        node = child
-                        break
-                    end
-                end
-            end
+        for i = 0, n:child_count() - 1 do
+            local child = n:child(i)
+            local found = find_best_node(child, target_row)
+            if found then return found end
+        end
+        return n
+    end
+
+    for row = start_line - 1, end_line - 1 do
+        local line = vim.api.nvim_buf_get_lines(bufnr, row, row + 1, false)[1]
+        if line and line:find("%S") then
+            -- Find node at first non-whitespace char
+            local col = line:find("%S") - 1
+            local node = root:named_descendant_for_range(row, col, row, col)
+            
+            -- If node is too broad, drill down
+            node = find_best_node(node, row) or node
 
             while node do
                 local ntype = node:type()
@@ -163,7 +169,16 @@ function M.get_functions_in_range(bufnr, start_line, end_line)
                         
                         local info = M._extract_info(bufnr, node)
                         if info and info.name ~= "" then
+                            -- Get column of the name for precise LSP checks
+                            local _, name_col, _, _ = node:range()
+                            -- Try to find the actual name node's column if possible
+                            local func_decl = node:field("declarator")[1]
+                            if func_decl then
+                                _, name_col, _, _ = func_decl:range()
+                            end
+                            
                             info.row = row
+                            info.col = name_col
                             table.insert(functions, info)
                         end
                     end

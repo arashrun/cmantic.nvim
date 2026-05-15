@@ -28,11 +28,14 @@ local function generate_impl(info)
 end
 
 ---Check if a specific position lacks a definition
-local function is_missing_definition(bufnr, row)
+local function is_missing_definition(bufnr, row, col)
     local client = vim.lsp.get_clients({ bufnr = bufnr })[1]
     local offset_encoding = client and client.offset_encoding or "utf-16"
     local params = vim.lsp.util.make_position_params(0, offset_encoding)
     params.position.line = row
+    if col then
+        params.position.character = col
+    end
     
     local results, err = vim.lsp.buf_request_sync(bufnr, "textDocument/definition", params, 1000)
     if err or not results then return true end
@@ -104,7 +107,7 @@ function M.add_definitions_batch(start_line, end_line)
     -- 2. Filter out those that already have definitions
     local missing_funcs = {}
     for _, info in ipairs(funcs) do
-        if is_missing_definition(bufnr, info.row) then
+        if is_missing_definition(bufnr, info.row, info.col) then
             table.insert(missing_funcs, info)
         end
     end
