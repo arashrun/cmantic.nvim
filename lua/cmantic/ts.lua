@@ -91,4 +91,32 @@ function M.get_function_info(bufnr, row)
     return info
 end
 
+---Find the previous function declaration in the header
+---@param bufnr number
+---@param row number
+---@return table|nil node
+function M.find_previous_declaration(bufnr, row)
+    local ft = vim.bo[bufnr].filetype
+    local parser = vim.treesitter.get_parser(bufnr, ft)
+    local tree = parser:parse()[1]
+    local root = tree:root()
+
+    local current_node = root:named_descendant_for_range(row, 0, row, 1000)
+    while current_node and not vim.tbl_contains({"function_declaration", "declaration", "field_declaration"}, current_node:type()) do
+        current_node = current_node:parent()
+    end
+
+    if not current_node then return nil end
+
+    local prev = current_node:prev_named_sibling()
+    while prev do
+        if vim.tbl_contains({"function_declaration", "declaration", "field_declaration"}, prev:type()) then
+            return prev
+        end
+        prev = prev:prev_named_sibling()
+    end
+
+    return nil
+end
+
 return M

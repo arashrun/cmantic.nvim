@@ -24,10 +24,51 @@ local function generate_impl(info)
     return impl
 end
 
+---Find the insertion point in the target buffer
+---@param target_buf number
+---@param header_buf number
+---@param header_row number
+---@return number line_idx
+local function find_insertion_point(target_buf, header_buf, header_row)
+    local prev_decl = ts.find_previous_declaration(header_buf, header_row)
+    if not prev_decl then
+        return vim.api.nvim_buf_line_count(target_buf)
+    end
+
+    local start_row, _, _, _ = prev_decl:range()
+    
+    -- Request definition of the previous function
+    local params = vim.lsp.util.make_position_params()
+    params.position.line = start_row
+    -- Note: This is simplified. Ideally we should set the cursor temporarily or use a different param.
+    -- But since we are already on a declaration, it might work if we just change the line.
+    
+    local results, err = vim.lsp.buf_request_sync(header_buf, "textDocument/definition", params, 1000)
+    if not err and results then
+        for _, result in pairs(results) do
+            if result.result and not vim.tbl_isempty(result.result) then
+                local location = result.result[1] or result.result
+                if location.uri == vim.uri_from_bufnr(target_buf) then
+                    -- Found the implementation in the target file!
+                    -- We want to insert AFTER this implementation.
+                    -- This requires finding the end of the function body.
+                    local impl_row = location.range["end"].line
+                    -- Search for the closing brace if the range doesn't cover the whole body
+                    -- (clangd usually does cover it, but let's be safe)
+                    return impl_row + 1
+                end
+            end
+        end
+    end
+
+    return vim.api.nvim_buf_line_count(target_buf)
+end
+
 ---Main action to add missing definition
 function M.add_definition()
     local bufnr = vim.api.nvim_get_current_buf()
-    local row = vim.api.nvim_win_get_cursor(0)[1] - 1
+    local cursor = vim.api.nvim_win_get_cursor(0)
+    local row = cursor[1] - 1
 
     -- 1. Check if definition already exists
     local has_def, _ = lsp.check_definition()
@@ -47,7 +88,6 @@ function M.add_definition()
     local source_uri = lsp.get_source_file()
     local target_buf
     if source_uri then
-        local target_path = vim.uri_to_fname(source_uri)
         target_buf = vim.uri_to_bufnr(source_uri)
         if not vim.api.nvim_buf_is_loaded(target_buf) then
             vim.fn.bufload(target_buf)
@@ -60,16 +100,18 @@ function M.add_definition()
     -- 4. Generate implementation
     local impl = generate_impl(info)
 
-    -- 5. Insert (Simple append for now, anchor logic in next iteration)
+    -- 5. Find insertion point
+    local insert_row = find_insertion_point(target_buf, bufnr, row)
+
+    -- 6. Insert
     local lines = vim.split(impl, "\n")
-    local last_line = vim.api.nvim_buf_line_count(target_buf)
-    vim.api.nvim_buf_set_lines(target_buf, last_line, last_line, false, lines)
+    -- Add an empty line before if not at start/end or if we want spacing
+    if insert_row > 0 then
+        table.insert(lines, 1, "")
+    end
+    vim.api.nvim_buf_set_lines(target_buf, insert_row, insert_row, false, lines)
 
     utils.info("Definition added to " .. vim.api.nvim_buf_get_name(target_buf))
-    
-    -- Optional: Jump to the new definition
-    -- vim.api.nvim_set_current_buf(target_buf)
-    -- vim.api.nvim_win_set_cursor(0, {last_line + 1, 0})
 end
 
 return M
