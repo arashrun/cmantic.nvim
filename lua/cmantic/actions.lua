@@ -38,7 +38,9 @@ local function find_insertion_point(target_buf, header_buf, header_row)
     local start_row, _, _, _ = prev_decl:range()
     
     -- Request definition of the previous function
-    local params = vim.lsp.util.make_position_params()
+    local client = vim.lsp.get_clients({ bufnr = header_buf })[1]
+    local offset_encoding = client and client.offset_encoding or "utf-16"
+    local params = vim.lsp.util.make_position_params(0, offset_encoding)
     params.position.line = start_row
     -- Note: This is simplified. Ideally we should set the cursor temporarily or use a different param.
     -- But since we are already on a declaration, it might work if we just change the line.
