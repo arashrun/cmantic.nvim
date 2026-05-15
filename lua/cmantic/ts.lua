@@ -17,11 +17,28 @@ function M.get_function_info(bufnr, row)
     local tree = parser:parse()[1]
     local root = tree:root()
 
-    -- Find the function declaration node at the current line
-    local node = root:named_descendant_for_range(row, 0, row, 1000)
+    -- Get actual cursor column for precision
+    local col = 0
+    if bufnr == vim.api.nvim_get_current_buf() then
+        col = vim.api.nvim_win_get_cursor(0)[2]
+    end
+
+    -- Find the most precise node at cursor
+    local node = root:named_descendant_for_range(row, col, row, col)
     
     local utils = require("cmantic.utils")
     -- utils.debug(string.format("Initial node type: %s", node:type()))
+
+    -- If the node is a list or container, try to find a child on the same row
+    if node:type():find("_list$") then
+        for child in node:iter_children() do
+            local srow, _, erow, _ = child:range()
+            if row >= srow and row <= erow then
+                node = child
+                break
+            end
+        end
+    end
 
     while node do
         local ntype = node:type()
