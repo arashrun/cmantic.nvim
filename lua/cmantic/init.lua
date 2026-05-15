@@ -43,9 +43,9 @@ function M.setup(opts)
                     if not err then
                         local bufnr = ctx.bufnr or vim.api.nvim_get_current_buf()
                         local ft = vim.bo[bufnr].filetype
-                        if ft == "c" or ft == "cpp" then
+                        -- Broaden the check for C/C++ and headers
+                        if ft == "c" or ft == "cpp" or ft == "objc" or ft == "objcpp" or ft == "cuda" then
                             result = result or {}
-                            -- Greedily add for testing visibility
                             table.insert(result, 1, {
                                 title = "Add Definition (cmantic)",
                                 kind = "quickfix",
