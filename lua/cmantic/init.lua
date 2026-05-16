@@ -58,6 +58,9 @@ function M.get_code_actions(range)
     else
         -- Single mode
         local lsp = require("cmantic.lsp")
+        if not lsp.has_clangd(bufnr) then
+            return {}
+        end
         local ok, has_def = pcall(lsp.check_definition)
         
         if ok and not has_def then

@@ -1,9 +1,17 @@
 local utils = require("cmantic.utils")
 local M = {}
 
+function M.has_clangd(bufnr)
+    return #vim.lsp.get_clients({ bufnr = bufnr or 0, name = "clangd" }) > 0
+end
+
 ---Check if the symbol under cursor has a definition
 ---@return boolean, table|nil location
 function M.check_definition()
+    if not M.has_clangd(0) then
+        return false, nil
+    end
+
     local client = vim.lsp.get_clients({ bufnr = 0 })[1]
     local offset_encoding = client and client.offset_encoding or "utf-16"
     local params = vim.lsp.util.make_position_params(0, offset_encoding)
@@ -47,7 +55,7 @@ end
 function M.get_source_file()
     local clients = vim.lsp.get_clients({ bufnr = 0, name = "clangd" })
     if #clients == 0 then
-        clients = vim.lsp.get_clients({ bufnr = 0 })
+        return nil
     end
 
     local uri = vim.uri_from_bufnr(0)

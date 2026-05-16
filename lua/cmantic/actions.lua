@@ -138,7 +138,7 @@ function M.add_definitions_batch(start_line, end_line)
     for i, info in ipairs(missing_funcs) do
         local impl = generate_impl(info)
         local lines = vim.split(impl, "\n")
-        if i > 1 or insert_row > 0 then
+        if i > 1 then
             table.insert(all_lines, "") -- Spacing between functions
         end
         for _, line in ipairs(lines) do

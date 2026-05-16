@@ -1,5 +1,30 @@
 local M = {}
 
+local function find_name_node(func_decl)
+    local declarator = func_decl and func_decl:field("declarator")[1]
+    if not declarator then
+        return nil
+    end
+
+    local function recurse(node)
+        local ntype = node:type()
+        if ntype == "identifier" or ntype == "field_identifier" or ntype == "operator_name" then
+            return node
+        end
+
+        for child in node:iter_children() do
+            local found = recurse(child)
+            if found then
+                return found
+            end
+        end
+
+        return nil
+    end
+
+    return recurse(declarator) or declarator
+end
+
 ---Internal: Extract info from a specific TS node
 ---@param bufnr number
 ---@param node table
@@ -31,8 +56,10 @@ function M._extract_info(bufnr, node)
     local func_decl = find_func_declarator(node)
     if not func_decl then return nil end
 
-    local id_node = func_decl:field("declarator")[1]
-    if id_node then
+    local name_node = find_name_node(func_decl)
+    if name_node then
+        info.name_row, info.name_col, _, _ = name_node:range()
+        local id_node = name_node
         while id_node:child_count() > 0 and id_node:type() ~= "field_identifier" and id_node:type() ~= "identifier" do
             local next_id = id_node:field("declarator")[1] or id_node:child(0)
             if not next_id then break end
@@ -80,7 +107,7 @@ end
 ---@return table|nil
 function M.get_function_info(bufnr, row)
     local ft = vim.bo[bufnr].filetype
-    if ft ~= "c" and ft ~= "cpp" then return nil end
+    if ft ~= "c" and ft ~= "cpp" and ft ~= "h" and ft ~= "hpp" and ft ~= "hh" and ft ~= "hxx" then return nil end
 
     local ok, parser = pcall(vim.treesitter.get_parser, bufnr, ft)
     if not ok then
@@ -128,6 +155,9 @@ end
 ---@return table list of function info
 function M.get_functions_in_range(bufnr, start_line, end_line)
     local ft = vim.bo[bufnr].filetype
+    if ft ~= "c" and ft ~= "cpp" and ft ~= "h" and ft ~= "hpp" and ft ~= "hh" and ft ~= "hxx" then
+        return {}
+    end
     local ok, parser = pcall(vim.treesitter.get_parser, bufnr, ft)
     if not ok then return {} end
     
@@ -169,16 +199,8 @@ function M.get_functions_in_range(bufnr, start_line, end_line)
                         
                         local info = M._extract_info(bufnr, node)
                         if info and info.name ~= "" then
-                            -- Get column of the name for precise LSP checks
-                            local _, name_col, _, _ = node:range()
-                            -- Try to find the actual name node's column if possible
-                            local func_decl = node:field("declarator")[1]
-                            if func_decl then
-                                _, name_col, _, _ = func_decl:range()
-                            end
-                            
-                            info.row = row
-                            info.col = name_col
+                            info.row = info.name_row or row
+                            info.col = info.name_col or 0
                             table.insert(functions, info)
                         end
                     end
@@ -198,6 +220,9 @@ end
 ---@return table|nil node
 function M.find_previous_declaration(bufnr, row)
     local ft = vim.bo[bufnr].filetype
+    if ft ~= "c" and ft ~= "cpp" and ft ~= "h" and ft ~= "hpp" and ft ~= "hh" and ft ~= "hxx" then
+        return nil
+    end
     local parser = vim.treesitter.get_parser(bufnr, ft)
     local tree = parser:parse()[1]
     local root = tree:root()
