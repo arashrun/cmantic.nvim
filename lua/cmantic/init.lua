@@ -5,6 +5,19 @@ M.config = {
     log_level = "info",
 }
 
+local function get_visual_range()
+    local start_pos = vim.api.nvim_buf_get_mark(0, "<")
+    local end_pos = vim.api.nvim_buf_get_mark(0, ">")
+    if start_pos[1] == 0 or end_pos[1] == 0 then
+        return nil
+    end
+
+    return {
+        start_line = math.min(start_pos[1], end_pos[1]),
+        end_line = math.max(start_pos[1], end_pos[1]),
+    }
+end
+
 function M.setup(opts)
     M.config = vim.tbl_deep_extend("force", M.config, opts or {})
 
@@ -17,6 +30,15 @@ function M.setup(opts)
         end
     end, { desc = "Add missing definition for C/C++ function/method", range = true })
 
+    vim.api.nvim_create_user_command("CmanticAddDefinitionVisual", function()
+        local range = get_visual_range()
+        if range then
+            actions.add_definitions_batch(range.start_line, range.end_line)
+        else
+            actions.add_definition()
+        end
+    end, { desc = "Add missing definition from visual selection" })
+
     -- 2. Command to show available actions in a menu
     vim.api.nvim_create_user_command("CmanticCodeAction", function(args)
         if args.range > 0 then
@@ -25,6 +47,10 @@ function M.setup(opts)
             M.show_code_actions()
         end
     end, { desc = "Show cmantic code actions menu", range = true })
+
+    vim.api.nvim_create_user_command("CmanticCodeActionVisual", function()
+        M.show_code_actions(get_visual_range())
+    end, { desc = "Show cmantic code actions menu from visual selection" })
 end
 
 ---Get list of available code actions for current position/range
