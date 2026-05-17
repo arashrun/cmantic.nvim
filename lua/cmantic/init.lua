@@ -29,26 +29,8 @@ end
 function M.setup(opts)
     M.config = vim.tbl_deep_extend("force", M.config, opts or {})
 
-    -- 1. Direct command to add definition
-    vim.api.nvim_create_user_command("CmanticAddDefinition", function(args)
-        local range = resolve_range(args)
-        if range then
-            actions.add_definitions_batch(range.start_line, range.end_line)
-        else
-            actions.add_definition()
-        end
-    end, { desc = "Add missing definition for C/C++ function/method", range = true })
-
-    vim.api.nvim_create_user_command("CmanticAddDefinitionVisual", function()
-        local range = get_visual_range()
-        if range then
-            actions.add_definitions_batch(range.start_line, range.end_line)
-        else
-            actions.add_definition()
-        end
-    end, { desc = "Add missing definition from visual selection" })
-
-    -- 2. Command to show available actions in a menu
+    -- Code action is the only public entry point. Keep it range-aware so it can
+    -- serve both cursor-based and visual-selection flows.
     vim.api.nvim_create_user_command("CmanticCodeAction", function(args)
         M.show_code_actions(resolve_range(args))
     end, { desc = "Show cmantic code actions menu", range = true })

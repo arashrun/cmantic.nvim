@@ -29,9 +29,8 @@
   关键点说明：
    1. opts = {}: 这是必须的，它等同于 config = function(_, opts)
       require("cmantic").setup(opts) end。
-   2. keys: 定义了两个热键。
-       * <leader>ca: 打开插件专属的菜单。
-       * <leader>cd: 直接执行添加定义（跳过菜单）。
+   2. keys: 建议只保留一个热键入口。
+       * <leader>ca: 打开插件专属的菜单，它会根据当前位置或 Visual 选区提供 cmantic 的 code actions。
    3. ft: 指定这些快捷键只在 C/C++ 相关的文件中生效，避免污染全局快捷键空间。
    4. 如果要在 Visual 模式下批量处理声明，建议绑定到 `:CmanticAddDefinitionVisual` 或 `:CmanticCodeActionVisual`，这样会自动读取当前选区范围。
 
