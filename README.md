@@ -33,7 +33,7 @@
 
 ```lua
 {
-  dir = "/home/ccls/github/cmantic.nvim",
+  dir = "arashrun/cmantic.nvim",
   name = "cmantic",
   ft = { "c", "cpp", "h", "hpp" },
   dependencies = { "neovim/nvim-lspconfig" },
