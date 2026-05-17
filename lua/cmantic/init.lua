@@ -34,10 +34,6 @@ function M.setup(opts)
     vim.api.nvim_create_user_command("CmanticCodeAction", function(args)
         M.show_code_actions(resolve_range(args))
     end, { desc = "Show cmantic code actions menu", range = true })
-
-    vim.api.nvim_create_user_command("CmanticCodeActionVisual", function()
-        M.show_code_actions(get_visual_range())
-    end, { desc = "Show cmantic code actions menu from visual selection" })
 end
 
 ---Get list of available code actions for current position/range
