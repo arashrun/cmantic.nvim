@@ -40,7 +40,9 @@ end
 
 ---Invoke cmantic code actions for the current visual selection.
 function M.code_action_visual()
-    M.show_code_actions(get_visual_range())
+    vim.schedule(function()
+        M.show_code_actions(get_visual_range())
+    end)
 end
 
 ---Get list of available code actions for current position/range
