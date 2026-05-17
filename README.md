@@ -11,16 +11,21 @@
     5   keys = {
     6     {
     7       "<leader>ca",
-    8       "<cmd>CmanticCodeAction<cr>",
+    8       function()
+    9         require("cmantic").code_action()
+   10       end,
     9       desc = "Cmantic Code Action",
    10       ft = { "c", "cpp", "objc", "objcpp", "cuda" } -- 仅在这些文件类型中生效
    11     },
-   12     {
-   13       "<leader>cd",
-   14       "<cmd>CmanticAddDefinition<cr>",
-   15       desc = "Cmantic Add Definition",
-   16       ft = { "c", "cpp", "objc", "objcpp", "cuda" }
-   17     },
+    12     {
+    13       "<leader>ca",
+    14       function()
+    15         require("cmantic").code_action_visual()
+    16       end,
+    17       mode = "v",
+    18       desc = "Cmantic Code Action Visual",
+    16       ft = { "c", "cpp", "objc", "objcpp", "cuda" }
+    17     },
    18   },
    19 }
 
@@ -29,10 +34,11 @@
   关键点说明：
    1. opts = {}: 这是必须的，它等同于 config = function(_, opts)
       require("cmantic").setup(opts) end。
-   2. keys: 建议只保留一个热键入口。
-       * <leader>ca: 打开插件专属的菜单，它会根据当前位置或 Visual 选区提供 cmantic 的 code actions。
-   3. ft: 指定这些快捷键只在 C/C++ 相关的文件中生效，避免污染全局快捷键空间。
-   4. Visual 模式下直接复用同一个 `CmanticCodeAction` 即可，它会自动读取当前选区范围。
+   2. keys: 只需要一个按键，不同 mode 用不同函数。
+       * normal 模式调用 `require("cmantic").code_action()`
+       * Visual 模式调用 `require("cmantic").code_action_visual()`
+    3. ft: 指定这些快捷键只在 C/C++ 相关的文件中生效，避免污染全局快捷键空间。
+   4. 不需要手写 `:'<,'>`，helper 会自动把 Visual 选区转换成 range。
 
   如果你希望覆盖原生的 code_action 快捷键，可以将原有的 vim.lsp.buf.code_action
   绑定改为调用 CmanticCodeAction，或者在你的 on_attach

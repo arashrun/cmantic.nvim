@@ -18,22 +18,29 @@ local function get_visual_range()
     }
 end
 
-local function resolve_range(args)
-    if args and args.range > 0 then
-        return { start_line = args.line1, end_line = args.line2 }
-    end
-
-    return get_visual_range()
-end
-
 function M.setup(opts)
     M.config = vim.tbl_deep_extend("force", M.config, opts or {})
 
     -- Code action is the only public entry point. Keep it range-aware so it can
     -- serve both cursor-based and visual-selection flows.
     vim.api.nvim_create_user_command("CmanticCodeAction", function(args)
-        M.show_code_actions(resolve_range(args))
+        local range
+        if args.range > 0 then
+            range = { start_line = args.line1, end_line = args.line2 }
+        end
+
+        M.show_code_actions(range)
     end, { desc = "Show cmantic code actions menu", range = true })
+end
+
+---Invoke cmantic code actions for the current cursor position.
+function M.code_action()
+    M.show_code_actions()
+end
+
+---Invoke cmantic code actions for the current visual selection.
+function M.code_action_visual()
+    M.show_code_actions(get_visual_range())
 end
 
 ---Get list of available code actions for current position/range

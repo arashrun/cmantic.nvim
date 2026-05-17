@@ -27,6 +27,11 @@ local function generate_impl(info)
     return impl
 end
 
+local function buffer_contains_text(bufnr, text)
+    local content = table.concat(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false), "\n")
+    return content:find(text, 1, true) ~= nil
+end
+
 ---Check if a specific position lacks a definition
 local function is_missing_definition(bufnr, row, col)
     local client = vim.lsp.get_clients({ bufnr = bufnr })[1]
@@ -53,19 +58,6 @@ local function is_missing_definition(bufnr, row, col)
         end
     end
     return true
-end
-
-local function get_visual_range()
-    local start_pos = vim.api.nvim_buf_get_mark(0, "<")
-    local end_pos = vim.api.nvim_buf_get_mark(0, ">")
-    if start_pos[1] == 0 or end_pos[1] == 0 then
-        return nil
-    end
-
-    return {
-        start_line = math.min(start_pos[1], end_pos[1]),
-        end_line = math.max(start_pos[1], end_pos[1]),
-    }
 end
 
 ---Find the insertion point in the target buffer
@@ -150,6 +142,10 @@ function M.add_definitions_batch(start_line, end_line)
     local all_lines = {}
     for i, info in ipairs(missing_funcs) do
         local impl = generate_impl(info)
+        if buffer_contains_text(target_buf, impl) then
+            utils.info(string.format("Definition already exists in %s.", vim.fn.fnamemodify(vim.api.nvim_buf_get_name(target_buf), ":t")))
+            goto continue
+        end
         local lines = vim.split(impl, "\n")
         if i > 1 then
             table.insert(all_lines, "") -- Spacing between functions
@@ -157,22 +153,18 @@ function M.add_definitions_batch(start_line, end_line)
         for _, line in ipairs(lines) do
             table.insert(all_lines, line)
         end
+        ::continue::
     end
 
     -- 6. Insert into target buffer
+    if #all_lines == 0 then
+        utils.info("All selected functions already have definitions.")
+        return
+    end
     vim.api.nvim_buf_set_lines(target_buf, insert_row, insert_row, false, all_lines)
 
     utils.info(string.format("Added %d definitions to %s", #missing_funcs, vim.fn.fnamemodify(vim.api.nvim_buf_get_name(target_buf), ":t")))
     vim.cmd("redraw")
-end
-
-function M.add_definitions_visual()
-    local range = get_visual_range()
-    if range then
-        return M.add_definitions_batch(range.start_line, range.end_line)
-    end
-
-    return M.add_definition()
 end
 
 ---Main action to add missing definition
@@ -211,12 +203,16 @@ function M.add_definition()
     -- 4. Generate implementation
     local impl = generate_impl(info)
 
+    if buffer_contains_text(target_buf, impl) then
+        utils.info("Definition already exists in " .. vim.fn.fnamemodify(vim.api.nvim_buf_get_name(target_buf), ":t"))
+        return
+    end
+
     -- 5. Find insertion point
     local insert_row = find_insertion_point(target_buf, bufnr, row)
 
     -- 6. Insert
     local lines = vim.split(impl, "\n")
-    -- Keep a blank line before the first generated implementation when appending.
     if insert_row > 0 then
         table.insert(lines, 1, "")
     end
