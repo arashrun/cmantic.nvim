@@ -9,7 +9,9 @@ M.levels = {
 
 function M.notify(msg, level)
     level = level or M.levels.INFO
-    vim.notify(string.format("[cmantic] %s", msg), level)
+    vim.schedule(function()
+        vim.notify(string.format("[cmantic] %s", msg), level)
+    end)
 end
 
 function M.info(msg) M.notify(msg, M.levels.INFO) end

@@ -18,13 +18,22 @@ local function get_visual_range()
     }
 end
 
+local function resolve_range(args)
+    if args and args.range > 0 then
+        return { start_line = args.line1, end_line = args.line2 }
+    end
+
+    return get_visual_range()
+end
+
 function M.setup(opts)
     M.config = vim.tbl_deep_extend("force", M.config, opts or {})
 
     -- 1. Direct command to add definition
     vim.api.nvim_create_user_command("CmanticAddDefinition", function(args)
-        if args.range > 0 then
-            actions.add_definitions_batch(args.line1, args.line2)
+        local range = resolve_range(args)
+        if range then
+            actions.add_definitions_batch(range.start_line, range.end_line)
         else
             actions.add_definition()
         end
@@ -41,11 +50,7 @@ function M.setup(opts)
 
     -- 2. Command to show available actions in a menu
     vim.api.nvim_create_user_command("CmanticCodeAction", function(args)
-        if args.range > 0 then
-            M.show_code_actions({ start_line = args.line1, end_line = args.line2 })
-        else
-            M.show_code_actions()
-        end
+        M.show_code_actions(resolve_range(args))
     end, { desc = "Show cmantic code actions menu", range = true })
 
     vim.api.nvim_create_user_command("CmanticCodeActionVisual", function()

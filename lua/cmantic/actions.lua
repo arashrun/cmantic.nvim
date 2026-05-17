@@ -55,6 +55,19 @@ local function is_missing_definition(bufnr, row, col)
     return true
 end
 
+local function get_visual_range()
+    local start_pos = vim.api.nvim_buf_get_mark(0, "<")
+    local end_pos = vim.api.nvim_buf_get_mark(0, ">")
+    if start_pos[1] == 0 or end_pos[1] == 0 then
+        return nil
+    end
+
+    return {
+        start_line = math.min(start_pos[1], end_pos[1]),
+        end_line = math.max(start_pos[1], end_pos[1]),
+    }
+end
+
 ---Find the insertion point in the target buffer
 ---@param target_buf number
 ---@param header_buf number
@@ -153,6 +166,15 @@ function M.add_definitions_batch(start_line, end_line)
     vim.cmd("redraw")
 end
 
+function M.add_definitions_visual()
+    local range = get_visual_range()
+    if range then
+        return M.add_definitions_batch(range.start_line, range.end_line)
+    end
+
+    return M.add_definition()
+end
+
 ---Main action to add missing definition
 function M.add_definition()
     local bufnr = vim.api.nvim_get_current_buf()
@@ -194,7 +216,7 @@ function M.add_definition()
 
     -- 6. Insert
     local lines = vim.split(impl, "\n")
-    -- Add an empty line before if not at start/end or if we want spacing
+    -- Keep a blank line before the first generated implementation when appending.
     if insert_row > 0 then
         table.insert(lines, 1, "")
     end
